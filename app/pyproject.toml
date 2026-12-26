@@ -8,6 +8,7 @@ requires-python = ">=3.11"
 pythonpath = ["."]
 testpaths = ["common/tests", "catalog/tests", "orders/tests", "gateway/tests"]
 addopts = "-q --import-mode=importlib"
+filterwarnings = ["ignore:Using `httpx` with"]
 
 [tool.ruff]
 line-length = 100
