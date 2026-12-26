@@ -21,6 +21,7 @@ class FakeCatalog:
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         self.calls += 1
+        self.last_request_id = request.headers.get("X-Request-ID")
         if self.fail_next > 0:
             self.fail_next -= 1
             return httpx.Response(503, json={"detail": "busy"})
@@ -75,12 +76,15 @@ ORDER = {"book_id": "b-001", "quantity": 1, "customer": "sam"}
 
 def test_place_order_reserves_stock_and_publishes_event(catalog, broker):
     with make_client(catalog, broker) as client:
-        r = client.post("/orders", json=ORDER, headers={"Idempotency-Key": "k1"})
+        r = client.post(
+            "/orders", json=ORDER, headers={"Idempotency-Key": "k1", "X-Request-ID": "rid-7"}
+        )
         assert r.status_code == 201
         order = r.json()
         assert order["status"] == "CONFIRMED"
         assert client.get(f"/orders/{order['id']}").json()["id"] == order["id"]
     assert catalog.stock["b-001"] == 1
+    assert catalog.last_request_id == "rid-7"  # correlation id crosses the service hop
     assert [t for t, _ in broker.published] == ["order.created"]
     assert broker.published[0][1]["order_id"] == order["id"]
 

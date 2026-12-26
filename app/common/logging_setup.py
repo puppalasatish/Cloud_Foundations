@@ -44,4 +44,5 @@ def configure_logging(service: str, level: str = "INFO") -> logging.Logger:
     root.setLevel(level)
     # uvicorn's access log duplicates our own request log line.
     logging.getLogger("uvicorn.access").disabled = True
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     return logging.getLogger(service)

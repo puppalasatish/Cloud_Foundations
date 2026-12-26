@@ -6,6 +6,8 @@ from typing import Any
 
 import httpx
 
+from common.logging_setup import request_id_var
+from common.observability import REQUEST_ID_HEADER
 from common.resilience import CircuitBreaker, CircuitOpenError, retry_async
 
 
@@ -49,8 +51,10 @@ class CatalogClient:
         await self._http.aclose()
 
     async def _request(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
+        headers = {REQUEST_ID_HEADER: request_id_var.get(), **kwargs.pop("headers", {})}
+
         async def attempt() -> httpx.Response:
-            response = await self._http.request(method, url, **kwargs)
+            response = await self._http.request(method, url, headers=headers, **kwargs)
             if response.status_code >= 500:
                 # 5xx counts as a breaker failure and may be retried; 4xx is a valid answer.
                 response.raise_for_status()
