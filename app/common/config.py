@@ -23,6 +23,7 @@ class Settings:
     service_name: str
     log_level: str = "INFO"
     broker_url: str = "memory://"
+    broker_password: str = ""
     catalog_url: str = "http://localhost:8001"
     orders_url: str = "http://localhost:8002"
     http_timeout_seconds: float = 2.0
@@ -39,6 +40,7 @@ class Settings:
             service_name=_env("SERVICE_NAME", service_name),
             log_level=_env("LOG_LEVEL", "INFO").upper(),
             broker_url=_env("BROKER_URL", "memory://"),
+            broker_password=_env("REDIS_PASSWORD", ""),
             catalog_url=_env("CATALOG_URL", "http://localhost:8001"),
             orders_url=_env("ORDERS_URL", "http://localhost:8002"),
             http_timeout_seconds=_env_float("HTTP_TIMEOUT_SECONDS", 2.0),

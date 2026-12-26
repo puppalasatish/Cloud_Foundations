@@ -54,7 +54,7 @@ def create_app(
     settings = settings or Settings.from_env("orders")
     logger = configure_logging(settings.service_name, settings.log_level)
     metrics = Metrics(settings.service_name)
-    broker = broker or broker_from_url(settings.broker_url)
+    broker = broker or broker_from_url(settings.broker_url, settings.broker_password)
     store = OrderStore()
     idempotency = IdempotencyStore(settings.idempotency_ttl_seconds)
     lifecycle = Lifecycle()

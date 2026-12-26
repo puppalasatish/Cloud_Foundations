@@ -102,7 +102,7 @@ def create_app(settings: Settings | None = None, broker: Broker | None = None) -
     settings = settings or Settings.from_env("catalog")
     logger = configure_logging(settings.service_name, settings.log_level)
     metrics = Metrics(settings.service_name)
-    broker = broker or broker_from_url(settings.broker_url)
+    broker = broker or broker_from_url(settings.broker_url, settings.broker_password)
     store = CatalogStore(SEED_BOOKS)
     idempotency = IdempotencyStore(settings.idempotency_ttl_seconds)
     lifecycle = Lifecycle()

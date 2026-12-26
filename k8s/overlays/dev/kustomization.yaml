@@ -1,0 +1,47 @@
+# Dev: one replica each, debug logs, locally built images (kind load docker-image ...).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: bookshelf-dev
+
+resources:
+  - ../../base
+
+labels:
+  - pairs:
+      environment: dev
+    includeSelectors: false
+
+images:
+  - name: bookshelf/catalog
+    newTag: dev
+  - name: bookshelf/orders
+    newTag: dev
+  - name: bookshelf/gateway
+    newTag: dev
+
+replicas:
+  - name: catalog
+    count: 1
+  - name: orders
+    count: 1
+  - name: gateway
+    count: 1
+
+configMapGenerator:
+  - name: bookshelf-config
+    behavior: merge
+    literals:
+      - LOG_LEVEL=DEBUG
+
+patches:
+  # Small autoscaling range so a laptop cluster is not overwhelmed.
+  - target:
+      kind: HorizontalPodAutoscaler
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 1
+      - op: replace
+        path: /spec/maxReplicas
+        value: 2

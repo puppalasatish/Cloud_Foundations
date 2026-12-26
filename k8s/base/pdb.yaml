@@ -1,0 +1,32 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: catalog
+spec:
+  # maxUnavailable (not minAvailable) so a 1-replica dev deployment can still be drained.
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: catalog
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: orders
+spec:
+  # maxUnavailable (not minAvailable) so a 1-replica dev deployment can still be drained.
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: orders
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: gateway
+spec:
+  # maxUnavailable (not minAvailable) so a 1-replica dev deployment can still be drained.
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: gateway

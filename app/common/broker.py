@@ -63,16 +63,17 @@ class InMemoryBroker(Broker):
 class RedisBroker(Broker):
     """Redis pub/sub. Fire-and-forget: fine for a demo, not a durable log."""
 
-    def __init__(self, url: str) -> None:
+    def __init__(self, url: str, password: str | None = None) -> None:
         super().__init__()
         self.url = url
+        self._password = password or None
         self._redis = None
         self._task: asyncio.Task | None = None
 
     async def start(self) -> None:
         import redis.asyncio as redis  # optional dependency, imported lazily
 
-        self._redis = redis.from_url(self.url, decode_responses=True)
+        self._redis = redis.from_url(self.url, password=self._password, decode_responses=True)
         if self._handlers:
             self._task = asyncio.create_task(self._listen_forever())
 
@@ -116,9 +117,9 @@ class RedisBroker(Broker):
             await self._redis.aclose()
 
 
-def broker_from_url(url: str) -> Broker:
+def broker_from_url(url: str, password: str | None = None) -> Broker:
     if url.startswith(("redis://", "rediss://")):
-        return RedisBroker(url)
+        return RedisBroker(url, password)
     if url.startswith("memory://"):
         return InMemoryBroker()
     raise ValueError(f"unsupported BROKER_URL scheme: {url}")

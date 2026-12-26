@@ -1,0 +1,61 @@
+# Prod: registry images pinned to a release tag, 3+ replicas, TLS ingress.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: bookshelf-prod
+
+resources:
+  - ../../base
+
+labels:
+  - pairs:
+      environment: prod
+    includeSelectors: false
+
+images:
+  - name: bookshelf/catalog
+    newName: ghcr.io/puppalasatish/bookshelf-catalog
+    newTag: "0.1.0"
+  - name: bookshelf/orders
+    newName: ghcr.io/puppalasatish/bookshelf-orders
+    newTag: "0.1.0"
+  - name: bookshelf/gateway
+    newName: ghcr.io/puppalasatish/bookshelf-gateway
+    newTag: "0.1.0"
+
+replicas:
+  - name: catalog
+    count: 3
+  - name: orders
+    count: 3
+  - name: gateway
+    count: 3
+
+configMapGenerator:
+  - name: bookshelf-config
+    behavior: merge
+    literals:
+      - LOG_LEVEL=INFO
+      - RATE_LIMIT_PER_SECOND=50
+      - RATE_LIMIT_BURST=100
+
+patches:
+  - target:
+      kind: HorizontalPodAutoscaler
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 3
+      - op: replace
+        path: /spec/maxReplicas
+        value: 10
+  # In prod a missing zone spread should block scheduling rather than be ignored.
+  - target:
+      kind: Deployment
+      labelSelector: app.kubernetes.io/part-of=bookshelf,app.kubernetes.io/component in (edge,backend)
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/topologySpreadConstraints/0/whenUnsatisfiable
+        value: DoNotSchedule
+  - path: gateway-resources.yaml
+  - path: ingress-tls.yaml

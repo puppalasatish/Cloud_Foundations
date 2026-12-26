@@ -1,0 +1,38 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: bookshelf
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: bookshelf
+    includeSelectors: false
+    includeTemplates: true
+
+resources:
+  - namespace.yaml
+  - secret.yaml
+  - redis.yaml
+  - catalog.yaml
+  - orders.yaml
+  - gateway.yaml
+  - ingress.yaml
+  - hpa.yaml
+  - pdb.yaml
+  - networkpolicy.yaml
+
+# A generated ConfigMap gets a content hash suffix, so changing config
+# automatically triggers a rolling update of the Deployments that use it.
+configMapGenerator:
+  - name: bookshelf-config
+    literals:
+      - LOG_LEVEL=INFO
+      - BROKER_URL=redis://redis:6379/0
+      - CATALOG_URL=http://catalog:8001
+      - ORDERS_URL=http://orders:8002
+      - HTTP_TIMEOUT_SECONDS=2
+      - HTTP_RETRIES=2
+      - BREAKER_FAILURE_THRESHOLD=5
+      - BREAKER_RESET_SECONDS=30
+      - RATE_LIMIT_PER_SECOND=20
+      - RATE_LIMIT_BURST=40
