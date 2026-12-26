@@ -1,0 +1,17 @@
+{{- if .Values.podDisruptionBudget.enabled }}
+{{- range $svc, $cfg := .Values.services }}
+{{- $ctx := dict "root" $ "svc" $svc }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "bookshelf.svcName" $ctx }}
+  labels:
+    {{- include "bookshelf.labels" $ctx | nindent 4 }}
+spec:
+  maxUnavailable: {{ $.Values.podDisruptionBudget.maxUnavailable }}
+  selector:
+    matchLabels:
+      {{- include "bookshelf.selectorLabels" $ctx | nindent 6 }}
+{{- end }}
+{{- end }}

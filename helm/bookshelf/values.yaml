@@ -1,0 +1,85 @@
+# Image used for every service: <registry>/<prefix><service>:<tag>
+image:
+  registry: ghcr.io/puppalasatish
+  prefix: bookshelf-
+  tag: ""            # defaults to .Chart.AppVersion
+  pullPolicy: IfNotPresent
+
+services:
+  catalog:
+    port: 8001
+    component: backend
+    replicas: 2
+    resources:
+      requests: { cpu: 50m, memory: 96Mi }
+      limits: { cpu: 500m, memory: 256Mi }
+  orders:
+    port: 8002
+    component: backend
+    replicas: 2
+    resources:
+      requests: { cpu: 50m, memory: 96Mi }
+      limits: { cpu: 500m, memory: 256Mi }
+  gateway:
+    port: 8000
+    component: edge
+    replicas: 2
+    resources:
+      requests: { cpu: 100m, memory: 128Mi }
+      limits: { cpu: "1", memory: 384Mi }
+
+# Rendered into a ConfigMap and loaded with envFrom.
+config:
+  LOG_LEVEL: INFO
+  HTTP_TIMEOUT_SECONDS: "2"
+  HTTP_RETRIES: "2"
+  BREAKER_FAILURE_THRESHOLD: "5"
+  BREAKER_RESET_SECONDS: "30"
+  RATE_LIMIT_PER_SECOND: "20"
+  RATE_LIMIT_BURST: "40"
+
+redis:
+  enabled: true
+  image: redis:7.4-alpine
+  # Leave empty to generate a random password once (kept across upgrades),
+  # or point existingSecret at a Secret with a REDIS_PASSWORD key.
+  password: ""
+  existingSecret: ""
+
+ingress:
+  enabled: true
+  className: nginx
+  host: bookshelf.localtest.me
+  annotations: {}
+  tls: []
+  #  - secretName: bookshelf-tls
+  #    hosts: [bookshelf.example.com]
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
+
+networkPolicy:
+  enabled: true
+  ingressNamespace: ingress-nginx
+  monitoringNamespace: monitoring
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]

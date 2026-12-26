@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "bookshelf.fullname" . }}-test
+  labels:
+    {{- include "bookshelf.labels" (dict "root" . "svc" "test") | nindent 4 }}
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext:
+    {{- toYaml .Values.podSecurityContext | nindent 4 }}
+  containers:
+    - name: check-status
+      image: {{ include "bookshelf.image" (dict "root" . "svc" "gateway") }}
+      command:
+        - python
+        - -c
+        - |
+          import json, urllib.request
+          url = "http://{{ include "bookshelf.svcName" (dict "root" . "svc" "gateway") }}:{{ .Values.services.gateway.port }}/api/status"
+          print(json.load(urllib.request.urlopen(url, timeout=5)))
+      resources:
+        requests: { cpu: 10m, memory: 32Mi }
+        limits: { cpu: 100m, memory: 64Mi }
+      securityContext:
+        {{- toYaml .Values.containerSecurityContext | nindent 8 }}

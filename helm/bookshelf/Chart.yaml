@@ -1,0 +1,8 @@
+apiVersion: v2
+name: bookshelf
+description: Minimal Helm chart for the bookshelf microservices (catalog, orders, gateway + Redis broker).
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords: [microservices, fastapi, example]
+home: https://github.com/puppalasatish/Cloud_Foundations

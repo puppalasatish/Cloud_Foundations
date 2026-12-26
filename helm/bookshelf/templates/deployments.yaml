@@ -1,0 +1,123 @@
+{{- range $svc, $cfg := .Values.services }}
+{{- $ctx := dict "root" $ "svc" $svc }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "bookshelf.svcName" $ctx }}
+  labels:
+    {{- include "bookshelf.labels" $ctx | nindent 4 }}
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "bookshelf.svcName" $ctx }}
+  labels:
+    {{- include "bookshelf.labels" $ctx | nindent 4 }}
+    app.kubernetes.io/component: {{ $cfg.component }}
+spec:
+  {{- if not $.Values.autoscaling.enabled }}
+  replicas: {{ $cfg.replicas }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      {{- include "bookshelf.selectorLabels" $ctx | nindent 6 }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        {{- include "bookshelf.labels" $ctx | nindent 8 }}
+        app.kubernetes.io/component: {{ $cfg.component }}
+      annotations:
+        # Roll pods when config changes.
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") $ | sha256sum }}
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ $cfg.port | quote }}
+    spec:
+      serviceAccountName: {{ include "bookshelf.svcName" $ctx }}
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        {{- toYaml $.Values.podSecurityContext | nindent 8 }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "bookshelf.selectorLabels" $ctx | nindent 14 }}
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "bookshelf.selectorLabels" $ctx | nindent 14 }}
+      containers:
+        - name: {{ $svc }}
+          image: {{ include "bookshelf.image" $ctx }}
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ $cfg.port }}
+          env:
+            - name: SERVICE_NAME
+              value: {{ $svc }}
+            {{- if $.Values.redis.enabled }}
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "bookshelf.secretName" $ }}
+                  key: REDIS_PASSWORD
+            {{- end }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "bookshelf.fullname" $ }}-config
+          resources:
+            {{- toYaml $cfg.resources | nindent 12 }}
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 2
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          securityContext:
+            {{- toYaml $.Values.containerSecurityContext | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "bookshelf.svcName" $ctx }}
+  labels:
+    {{- include "bookshelf.labels" $ctx | nindent 4 }}
+spec:
+  selector:
+    {{- include "bookshelf.selectorLabels" $ctx | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ $cfg.port }}
+      targetPort: http
+{{- end }}

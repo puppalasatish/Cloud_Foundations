@@ -21,8 +21,7 @@ k8s/
 Render and validate (same as CI):
 
 ```bash
-kubectl kustomize k8s/overlays/dev > rendered-dev.yaml
-kubeconform -strict -summary -kubernetes-version 1.30.0 rendered-dev.yaml
+kubectl kustomize k8s/overlays/dev | kubeconform -strict -summary -kubernetes-version 1.30.0 -
 ```
 
 Things I had to think about while writing these:

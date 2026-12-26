@@ -1,0 +1,9 @@
+bookshelf {{ .Chart.AppVersion }} installed as "{{ .Release.Name }}" in namespace "{{ .Release.Namespace }}".
+
+Try it without an ingress controller:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "bookshelf.svcName" (dict "root" . "svc" "gateway") }} 8000:{{ .Values.services.gateway.port }}
+  curl http://127.0.0.1:8000/api/books
+  curl http://127.0.0.1:8000/api/status
+
+Run the chart test:
+  helm test {{ .Release.Name }} -n {{ .Release.Namespace }}
