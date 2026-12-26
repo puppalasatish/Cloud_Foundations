@@ -1,0 +1,8 @@
+# Copy to terraform.tfvars (git-ignored) and adjust.
+name                   = "bookshelf"
+environment            = "dev"
+location               = "centralindia"
+app_node_min_count     = 1
+app_node_max_count     = 3
+admin_group_object_ids = []
+# subscription_id is better passed as TF_VAR_subscription_id
