@@ -1,0 +1,20 @@
+[project]
+name = "bookshelf"
+version = "0.1.0"
+description = "Small FastAPI microservices system used to practise cloud, Docker and Kubernetes concepts."
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["common/tests", "catalog/tests", "orders/tests", "gateway/tests"]
+addopts = "-q --import-mode=importlib"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "ASYNC"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["common", "catalog", "orders", "gateway"]

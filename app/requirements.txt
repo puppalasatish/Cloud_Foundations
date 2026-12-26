@@ -1,0 +1,7 @@
+# Runtime dependencies shared by all bookshelf services.
+fastapi==0.168.5
+uvicorn==0.58.0
+httpx==0.29.0
+prometheus-client==0.27.0
+# Only needed when BROKER_URL=redis://...
+redis==8.2.1
