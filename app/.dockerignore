@@ -1,0 +1,13 @@
+# Keep the build context small and free of local state.
+**/__pycache__
+**/*.pyc
+**/tests
+**/.pytest_cache
+.ruff_cache
+.venv
+venv
+.env
+*.md
+requirements-dev.txt
+pyproject.toml
+**/Dockerfile

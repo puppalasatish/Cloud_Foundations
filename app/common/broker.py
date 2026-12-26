@@ -74,9 +74,20 @@ class RedisBroker(Broker):
 
         self._redis = redis.from_url(self.url, decode_responses=True)
         if self._handlers:
-            pubsub = self._redis.pubsub()
-            await pubsub.subscribe(*self._handlers.keys())
-            self._task = asyncio.create_task(self._listen(pubsub))
+            self._task = asyncio.create_task(self._listen_forever())
+
+    async def _listen_forever(self) -> None:
+        # Pub/sub drops messages while disconnected; resubscribe and carry on.
+        while True:
+            try:
+                pubsub = self._redis.pubsub()
+                await pubsub.subscribe(*self._handlers.keys())
+                await self._listen(pubsub)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                log.warning("redis subscription lost, retrying in 1s")
+                await asyncio.sleep(1)
 
     async def _listen(self, pubsub) -> None:
         async for message in pubsub.listen():

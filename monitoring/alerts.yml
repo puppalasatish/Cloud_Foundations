@@ -1,0 +1,47 @@
+# Example SLO-style alerts for the bookshelf services.
+# SLO: 99.5% of gateway requests succeed (non-5xx) over 30 days -> error budget 0.5%.
+groups:
+  - name: bookshelf-slo
+    rules:
+      - record: bookshelf:gateway_error_ratio:rate5m
+        expr: |
+          sum(rate(http_requests_total{service="gateway",status=~"5.."}[5m]))
+          /
+          clamp_min(sum(rate(http_requests_total{service="gateway"}[5m])), 1e-9)
+
+      - record: bookshelf:gateway_error_ratio:rate1h
+        expr: |
+          sum(rate(http_requests_total{service="gateway",status=~"5.."}[1h]))
+          /
+          clamp_min(sum(rate(http_requests_total{service="gateway"}[1h])), 1e-9)
+
+      # Multi-window burn rate: 14.4x burn uses ~2% of a 30-day budget in 1 hour.
+      - alert: GatewayErrorBudgetFastBurn
+        expr: |
+          bookshelf:gateway_error_ratio:rate1h > (14.4 * 0.005)
+          and
+          bookshelf:gateway_error_ratio:rate5m > (14.4 * 0.005)
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: Gateway is burning its error budget quickly
+
+      - alert: GatewayHighLatencyP95
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_request_duration_seconds_bucket{service="gateway"}[5m]))
+          ) > 0.5
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: Gateway p95 latency above 500ms for 10 minutes
+
+      - alert: CircuitBreakerOpen
+        expr: max by (service, dependency) (circuit_breaker_open) == 1
+        for: 1m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.service }} has an open circuit to {{ $labels.dependency }}"

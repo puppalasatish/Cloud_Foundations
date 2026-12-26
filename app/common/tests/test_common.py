@@ -204,6 +204,39 @@ def test_broker_from_url():
         broker_from_url("kafka://nope")
 
 
+def test_redis_broker_round_trip(monkeypatch):
+    fakeredis = pytest.importorskip("fakeredis")
+    import redis.asyncio
+
+    server = fakeredis.FakeServer()
+    monkeypatch.setattr(
+        redis.asyncio, "from_url", lambda url, **kw: fakeredis.FakeAsyncRedis(server=server, **kw)
+    )
+
+    async def scenario():
+        consumer, producer = RedisBroker("redis://test"), RedisBroker("redis://test")
+        received = []
+
+        async def handler(event):
+            received.append(event)
+
+        consumer.subscribe("order.created", handler)
+        await consumer.start()
+        await producer.start()
+        try:
+            for _ in range(50):  # pub/sub only delivers once the subscription is live
+                await producer.publish("order.created", {"order_id": "o1"})
+                await asyncio.sleep(0.02)
+                if received:
+                    break
+            return received[0], await producer.healthy()
+        finally:
+            await consumer.stop()
+            await producer.stop()
+
+    assert asyncio.run(scenario()) == ({"order_id": "o1"}, True)
+
+
 # --- logging -----------------------------------------------------------------
 
 

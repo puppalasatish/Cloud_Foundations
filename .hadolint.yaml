@@ -1,0 +1,3 @@
+# The base image tag is pinned through ARG PYTHON_IMAGE, which DL3006 cannot see.
+ignored:
+  - DL3006

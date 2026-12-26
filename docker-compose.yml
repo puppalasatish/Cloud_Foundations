@@ -1,0 +1,104 @@
+# Local stack: three services + Redis (event broker).
+#   docker compose up --build
+#   docker compose --profile observability up --build   # adds Prometheus + Grafana
+name: bookshelf
+
+x-service-defaults: &service-defaults
+  restart: unless-stopped
+  read_only: true
+  tmpfs: ["/tmp"]
+  cap_drop: ["ALL"]
+  security_opt: ["no-new-privileges:true"]
+  environment: &common-env
+    LOG_LEVEL: INFO
+    BROKER_URL: redis://redis:6379/0
+    CATALOG_URL: http://catalog:8001
+    ORDERS_URL: http://orders:8002
+    HTTP_TIMEOUT_SECONDS: "2"
+    HTTP_RETRIES: "2"
+  deploy:
+    resources:
+      limits:
+        cpus: "0.50"
+        memory: 256M
+
+services:
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 2s
+      retries: 10
+    restart: unless-stopped
+
+  catalog:
+    <<: *service-defaults
+    build:
+      context: ./app
+      dockerfile: catalog/Dockerfile
+    image: bookshelf/catalog:dev
+    environment:
+      <<: *common-env
+      SERVICE_NAME: catalog
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  orders:
+    <<: *service-defaults
+    build:
+      context: ./app
+      dockerfile: orders/Dockerfile
+    image: bookshelf/orders:dev
+    environment:
+      <<: *common-env
+      SERVICE_NAME: orders
+    depends_on:
+      redis:
+        condition: service_healthy
+      catalog:
+        condition: service_healthy
+
+  gateway:
+    <<: *service-defaults
+    build:
+      context: ./app
+      dockerfile: gateway/Dockerfile
+    image: bookshelf/gateway:dev
+    environment:
+      <<: *common-env
+      SERVICE_NAME: gateway
+      RATE_LIMIT_PER_SECOND: "20"
+      RATE_LIMIT_BURST: "40"
+    ports:
+      - "8000:8000"
+    depends_on:
+      catalog:
+        condition: service_healthy
+      orders:
+        condition: service_healthy
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    profiles: ["observability"]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    profiles: ["observability"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
